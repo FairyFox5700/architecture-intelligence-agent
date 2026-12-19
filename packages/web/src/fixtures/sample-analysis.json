@@ -1,0 +1,43 @@
+{
+  "repository": {
+    "url": "https://github.com/example/sample-order-platform",
+    "branch": "main",
+    "commitSha": "fixture0000000000000000000000000000000"
+  },
+  "components": [
+    { "id": "api-gateway", "name": "API Gateway", "type": "application", "description": "Public HTTP entrypoint routing to internal services.", "sourceFiles": ["src/gateway/index.ts"], "confidence": "verified" },
+    { "id": "order-service", "name": "Order Service", "type": "service", "description": "Handles order creation and lifecycle.", "sourceFiles": ["src/order/orderService.ts"], "confidence": "verified" },
+    { "id": "payment-service", "name": "Payment Service", "type": "service", "description": "Processes payments for orders.", "sourceFiles": ["src/payment/paymentService.ts"], "confidence": "verified" },
+    { "id": "postgres", "name": "PostgreSQL", "type": "database", "description": "Primary relational data store.", "sourceFiles": ["src/order/db.ts", "src/payment/db.ts"], "confidence": "inferred" },
+    { "id": "redis", "name": "Redis", "type": "cache", "description": "Session and rate-limit cache.", "sourceFiles": ["src/gateway/cache.ts"], "confidence": "inferred" },
+    { "id": "background-worker", "name": "Background Worker", "type": "worker", "description": "Processes async order fulfillment jobs.", "sourceFiles": ["src/worker/index.ts"], "confidence": "verified" }
+  ],
+  "dependencies": [
+    { "from": "api-gateway", "to": "order-service", "evidenceFiles": ["src/gateway/index.ts"] },
+    { "from": "order-service", "to": "payment-service", "evidenceFiles": ["src/order/orderService.ts"] },
+    { "from": "payment-service", "to": "order-service", "evidenceFiles": ["src/payment/paymentService.ts"] },
+    { "from": "order-service", "to": "postgres", "evidenceFiles": ["src/order/db.ts"] },
+    { "from": "payment-service", "to": "postgres", "evidenceFiles": ["src/payment/db.ts"] },
+    { "from": "api-gateway", "to": "redis", "evidenceFiles": ["src/gateway/cache.ts"] },
+    { "from": "background-worker", "to": "postgres", "evidenceFiles": ["src/worker/index.ts"] }
+  ],
+  "risks": [
+    {
+      "id": "risk-cycle-order-payment",
+      "severity": "high",
+      "title": "Potential circular dependency",
+      "description": "Order Service and Payment Service import each other directly.",
+      "evidence": [{ "file": "src/order/orderService.ts" }, { "file": "src/payment/paymentService.ts" }],
+      "confidence": "verified"
+    },
+    {
+      "id": "risk-db-coupling",
+      "severity": "medium",
+      "title": "Database coupling",
+      "description": "Order Service, Payment Service and Background Worker all access PostgreSQL directly instead of through a shared data-access layer.",
+      "evidence": [{ "file": "src/order/db.ts" }, { "file": "src/payment/db.ts" }, { "file": "src/worker/index.ts" }],
+      "confidence": "verified"
+    }
+  ],
+  "stats": { "componentCount": 6, "dependencyCount": 7, "riskCount": 2 }
+}

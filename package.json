@@ -1,0 +1,14 @@
+{
+  "name": "architecture-intelligence-agent",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "dev:core": "pnpm --filter @aia/core dev",
+    "dev:web": "pnpm --filter @aia/web dev"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  }
+}
