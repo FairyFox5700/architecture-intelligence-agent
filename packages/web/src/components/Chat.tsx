@@ -1,19 +1,10 @@
-// FR-8 Conversational exploration. Wired to /ask once TASKS.md Phase 7 lands;
-// for now calls a stub that returns the FR-8.3 "cannot verify" fallback so the
-// UI contract (citations rendered as links) is exercised end-to-end.
+// FR-8 Conversational exploration. Wired to the live /ask endpoint (TASKS.md
+// T7.2/T8.6); falls back to a clear error message if the backend is unreachable.
 import { useState } from "react";
-import type { ChatAnswer } from "../api/types";
+import type { ArchitectureAnalysis, ChatAnswer } from "../api/types";
+import { askQuestion, ApiError } from "../api/client";
 
-async function askStub(question: string): Promise<ChatAnswer> {
-  // TODO (TASKS.md T7.2): replace with a real call to POST /ask.
-  await new Promise((r) => setTimeout(r, 300));
-  return {
-    answer: `Backend /ask endpoint not implemented yet (TASKS.md Phase 7). Question received: "${question}"`,
-    citations: [],
-  };
-}
-
-export function Chat() {
+export function Chat({ analysis }: { analysis: ArchitectureAnalysis }) {
   const [question, setQuestion] = useState("");
   const [history, setHistory] = useState<{ question: string; answer: ChatAnswer }[]>([]);
   const [loading, setLoading] = useState(false);
@@ -21,10 +12,24 @@ export function Chat() {
   async function submit() {
     if (!question.trim()) return;
     setLoading(true);
-    const answer = await askStub(question);
-    setHistory((h) => [...h, { question, answer }]);
-    setQuestion("");
-    setLoading(false);
+    try {
+      const answer = await askQuestion(question, analysis);
+      setHistory((h) => [...h, { question, answer }]);
+    } catch (err) {
+      setHistory((h) => [
+        ...h,
+        {
+          question,
+          answer: {
+            answer: err instanceof ApiError ? err.message : "Failed to reach the chat backend.",
+            citations: [],
+          },
+        },
+      ]);
+    } finally {
+      setQuestion("");
+      setLoading(false);
+    }
   }
 
   return (

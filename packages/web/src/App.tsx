@@ -1,14 +1,15 @@
-// Milestone-1 shell: repo URL form (FR-7 placeholder) + tabs over a static
-// fixture (TASKS.md T8.2 step 1). T8.6 swaps the fixture for the live stream.
+// Milestone-1 shell: repo URL form wired to the live backend (TASKS.md T8.6).
+// Falls back to the static fixture until a repo has been analyzed.
 import { useState } from "react";
 import sample from "./fixtures/sample-analysis.json";
 import type { ArchitectureAnalysis } from "./api/types";
+import { analyzeRepo, ApiError } from "./api/client";
 import { ArchitectureGraph } from "./components/ArchitectureGraph";
 import { ComponentExplorer } from "./components/ComponentExplorer";
 import { RiskDashboard } from "./components/RiskDashboard";
 import { Chat } from "./components/Chat";
 
-const analysis = sample as ArchitectureAnalysis;
+const fixtureAnalysis = sample as ArchitectureAnalysis;
 
 type Tab = "graph" | "explorer" | "risks" | "chat";
 
@@ -25,25 +26,50 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("graph");
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const [repoUrl, setRepoUrl] = useState("");
+  const [analysis, setAnalysis] = useState<ArchitectureAnalysis>(fixtureAnalysis);
+  const [isLive, setIsLive] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+
+  async function handleAnalyze() {
+    if (!repoUrl.trim()) return;
+    setLoading(true);
+    setError(undefined);
+    try {
+      const result = await analyzeRepo(repoUrl.trim());
+      setAnalysis(result);
+      setIsLive(true);
+      setSelectedId(undefined);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to reach the analysis backend.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
     <div style={{ maxWidth: 1000, margin: "0 auto", padding: 24, fontFamily: "system-ui, sans-serif" }}>
       <h1>Architecture Intelligence Agent</h1>
       <p style={{ color: "#64748b" }}>
-        Illustrative output from a static fixture — not a live analysis (SPEC.md Milestone 1, TASKS.md Phase 8).
+        {isLive
+          ? `Live analysis of ${analysis.repository.url} @ ${analysis.repository.branch}.`
+          : "Showing a static fixture — submit a repo URL below for a live analysis."}
       </p>
 
-      <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+      <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
         <input
           placeholder="https://github.com/org/repo"
           value={repoUrl}
           onChange={(e) => setRepoUrl(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && handleAnalyze()}
           style={{ flex: 1, padding: 8 }}
         />
-        <button disabled title="Backend /analyze not implemented yet (TASKS.md Phase 5)">
-          Analyze
+        <button onClick={handleAnalyze} disabled={loading || !repoUrl.trim()}>
+          {loading ? "Analyzing..." : "Analyze"}
         </button>
       </div>
+      {error && <p style={{ color: "#dc2626", marginBottom: 16 }}>{error}</p>}
+      {!error && <div style={{ marginBottom: 16 }} />}
 
       <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
         <StatCard label="Components" value={analysis.stats.componentCount} />
@@ -74,7 +100,7 @@ export default function App() {
         />
       )}
       {tab === "risks" && <RiskDashboard analysis={analysis} />}
-      {tab === "chat" && <Chat />}
+      {tab === "chat" && <Chat analysis={analysis} />}
     </div>
   );
 }
