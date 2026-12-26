@@ -26,6 +26,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("graph");
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const [repoUrl, setRepoUrl] = useState("");
+  const [branch, setBranch] = useState("");
   const [analysis, setAnalysis] = useState<ArchitectureAnalysis>(fixtureAnalysis);
   const [isLive, setIsLive] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -36,7 +37,7 @@ export default function App() {
     setLoading(true);
     setError(undefined);
     try {
-      const result = await analyzeRepo(repoUrl.trim());
+      const result = await analyzeRepo(repoUrl.trim(), branch.trim() || undefined);
       setAnalysis(result);
       setIsLive(true);
       setSelectedId(undefined);
@@ -64,10 +65,18 @@ export default function App() {
           onKeyDown={(e) => e.key === "Enter" && handleAnalyze()}
           style={{ flex: 1, padding: 8 }}
         />
+        <input
+          placeholder="branch (optional)"
+          value={branch}
+          onChange={(e) => setBranch(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && handleAnalyze()}
+          style={{ width: 160, padding: 8 }}
+        />
         <button onClick={handleAnalyze} disabled={loading || !repoUrl.trim()}>
           {loading ? "Analyzing..." : "Analyze"}
         </button>
       </div>
+
       {error && <p style={{ color: "#dc2626", marginBottom: 16 }}>{error}</p>}
       {!error && <div style={{ marginBottom: 16 }} />}
 
